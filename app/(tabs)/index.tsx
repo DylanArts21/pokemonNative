@@ -1,98 +1,203 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Link } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
-export default function HomeScreen() {
+// Fungsi helper untuk ambil gambar aman (PNG)
+const getPokemonImage = (pokemon: any) => {
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
+    pokemon?.sprites?.other?.home?.front_default ||
+    'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/0.png'
+    // pokemon.sprites.other.home.front_default
+  );
+};
+
+export default function PokemonSearch() {
+  const [query, setQuery] = useState('');
+  const [pokemon, setPokemon] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const searchPokemon = async () => {
+    if (!query.trim()) return;
+    Keyboard.dismiss();
+    setLoading(true);
+    setError('');
+    setPokemon(null);
+
+    try {
+      const res = await fetch(
+        `https://pokeapi.co/api/v2/pokemon/${query.toLowerCase()}`
+      );
+      if (!res.ok) throw new Error('Pokémon tidak ditemukan!');
+      const data = await res.json();
+      setPokemon(data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: '#f8f8f8' }}
+      contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={styles.container}>
+        <Text style={styles.title}>Find Pokémon</Text>
+
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.input}
+            placeholder='Enter Pokémon name'
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={searchPokemon}
+            autoCapitalize='none'
+          />
+
+          <TouchableOpacity style={styles.button} onPress={searchPokemon}>
+            <Text style={styles.buttonText}>Cari</Text>
+          </TouchableOpacity>
+          {/* ini link ke modal */}
+        </View>
+        <Link href='/modal' asChild>
+          <TouchableOpacity style={{ marginTop: 10 }}>
+            <Text>Open Modal</Text>
+          </TouchableOpacity>
         </Link>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        {/*  */}
+        {loading && (
+          <ActivityIndicator
+            size='large'
+            color='#007AFF'
+            style={{ marginTop: 20 }}
+          />
+        )}
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {pokemon && (
+          <Link
+            href={{
+              pathname: '/(tabs)/details',
+              params: {
+                name: pokemon.name,
+                image: getPokemonImage(pokemon),
+                types: pokemon.types.map((t: any) => t.type.name).join(', '),
+                height: pokemon.height,
+                weight: pokemon.weight,
+                stats: JSON.stringify(pokemon.stats),
+              },
+            }}
+            asChild>
+            <TouchableOpacity style={styles.card}>
+              <Image
+                source={{ uri: getPokemonImage(pokemon) }}
+                style={styles.image}
+                resizeMode='contain'
+              />
+              <Text style={styles.name}>{pokemon.name}</Text>
+              <Text>
+                Type: {pokemon.types.map((t: any) => t.type.name).join(', ')}
+              </Text>
+              <Text>Height: {pokemon.height}</Text>
+              <Text>Weight: {pokemon.weight}</Text>
+
+              <Text style={styles.linkText}>More Details</Text>
+            </TouchableOpacity>
+          </Link>
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    padding: 20,
+    backgroundColor: '#f8f8f8',
     alignItems: 'center',
-    gap: 8,
+    height: '100%',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginVertical: 20,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  input: {
+    flex: 1,
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: '#fff',
+  },
+  button: {
+    marginLeft: 10,
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  buttonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  card: {
+    marginTop: 30,
+    width: '90%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 30,
+    alignItems: 'center',
+
+    // hilangkan border merah lama
+    borderWidth: 0,
+
+    // ✨ Bayangan halus modern (iOS + Android)
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8, // penting untuk Android
+  },
+
+  image: {
+    width: 250,
+    height: 250,
+  },
+  name: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    marginTop: 10,
+    textTransform: 'capitalize',
+  },
+  error: {
+    color: 'red',
+    marginTop: 15,
+    fontWeight: 'bold',
+  },
+  linkText: {
+    color: '#007AFF',
+    fontWeight: 'bold',
+    marginTop: 10,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    width: '100%',
+    marginTop: 10,
   },
 });
